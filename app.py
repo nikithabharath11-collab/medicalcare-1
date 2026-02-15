@@ -28,11 +28,17 @@ from models.image_classifier import MedicalImageClassifier
 
 app = Flask(__name__)
 app.config.from_object(Config)
-DATABASE_URL = os.environ.get('DATABASE_URL', '')
-if DATABASE_URL.startswith('postgres://'):
-    DATABASE_URL = DATABASE_URL.replace('postgres://', 'postgresql://', 1)
+DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
 if DATABASE_URL:
-    app.config['SQLALCHEMY_DATABASE_URI'] = DATABASE_URL
+    # Render/Heroku use postgres://, SQLAlchemy needs postgresql://
+    if DATABASE_URL.startswith('postgres://'):
+        DATABASE_URL = DATABASE_URL.replace('postgres://', 'postgresql://', 1)
+    # Ensure it starts with a valid dialect
+    if DATABASE_URL.startswith('postgresql://'):
+        app.config['SQLALCHEMY_DATABASE_URI'] = DATABASE_URL
+    else:
+        print(f"WARNING: Invalid DATABASE_URL format, falling back to SQLite")
+        app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + os.path.join(BASE_DIR, 'medicalcare.db')
 else:
     app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///' + os.path.join(BASE_DIR, 'medicalcare.db')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
